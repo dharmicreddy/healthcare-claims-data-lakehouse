@@ -1,0 +1,1424 @@
+{
+  "datasets": [
+    {
+      "name": "d754a7ec",
+      "displayName": "monthly_trends",
+      "queryLines": [
+        "SELECT\n",
+        "  d.year,\n",
+        "  d.month,\n",
+        "  d.month_name,\n",
+        "  CONCAT(d.year, '-', LPAD(d.month, 2, '0')) AS year_month,\n",
+        "  d.year * 100 + d.month AS sort_key,\n",
+        "  COUNT(f.claim_id) AS total_claims,\n",
+        "  ROUND(SUM(f.claim_amount), 2) AS total_billed,\n",
+        "  ROUND(SUM(f.approved_amount), 2) AS total_approved,\n",
+        "  ROUND(AVG(f.approval_ratio) * 100, 1) AS avg_approval_pct\n",
+        "FROM\n",
+        "  workspace.healthcare_lakehouse.gold_fact_claims f\n",
+        "    JOIN workspace.healthcare_lakehouse.gold_dim_date d\n",
+        "      ON f.service_date_key = d.date_key\n",
+        "GROUP BY\n",
+        "  d.year,\n",
+        "  d.month,\n",
+        "  d.month_name\n",
+        "ORDER BY\n",
+        "  d.year,\n",
+        "  d.month"
+      ],
+      "columns": [
+        {
+          "displayName": "Year-Month",
+          "description": "Combined year and month for time series display",
+          "expression": "CONCAT(CAST(`year` AS STRING), '-', `month_name`)"
+        }
+      ]
+    },
+    {
+      "name": "ba655e3e",
+      "displayName": "denial_by_payer",
+      "queryLines": [
+        "SELECT p.payer_name, p.payer_type,\r\n",
+        "       COUNT(f.claim_id) AS total_claims,\r\n",
+        "       SUM(f.denial_flag) AS denied_claims,\r\n",
+        "       ROUND(SUM(f.denial_flag) / COUNT(f.claim_id) * 100, 1) AS denial_rate_pct\r\n",
+        "FROM workspace.healthcare_lakehouse.gold_fact_claims f\r\n",
+        "JOIN workspace.healthcare_lakehouse.gold_dim_payer p ON f.payer_id = p.payer_id\r\n",
+        "GROUP BY p.payer_name, p.payer_type\r\n",
+        "ORDER BY denial_rate_pct DESC"
+      ]
+    },
+    {
+      "name": "0f5d9d77",
+      "displayName": "cost_by_speciality",
+      "queryLines": [
+        "SELECT pr.specialty,\r\n",
+        "       COUNT(f.claim_id) AS claims,\r\n",
+        "       ROUND(AVG(f.claim_amount), 2) AS avg_claim,\r\n",
+        "       ROUND(SUM(f.claim_amount), 2) AS total_billed\r\n",
+        "FROM workspace.healthcare_lakehouse.gold_fact_claims f\r\n",
+        "JOIN workspace.healthcare_lakehouse.gold_dim_provider pr ON f.provider_npi = pr.npi\r\n",
+        "GROUP BY pr.specialty\r\n",
+        "ORDER BY total_billed DESC"
+      ]
+    },
+    {
+      "name": "9f67cab3",
+      "displayName": "high_risk_patients",
+      "queryLines": [
+        "SELECT patient_id, risk_tier, total_claims, distinct_diagnoses,\r\n",
+        "       ROUND(total_claim_amount, 2) AS total_billed,\r\n",
+        "       ROUND(avg_bp_systolic, 0) AS avg_systolic,\r\n",
+        "       ROUND(avg_heart_rate, 0) AS avg_hr\r\n",
+        "FROM workspace.healthcare_lakehouse.gold_dim_patient\r\n",
+        "WHERE risk_tier = 'HIGH'\r\n",
+        "ORDER BY total_claim_amount DESC\r\n",
+        "LIMIT 20"
+      ]
+    },
+    {
+      "name": "4a99f82e",
+      "displayName": "network_comparison",
+      "queryLines": [
+        "SELECT pr.network_status,\r\n",
+        "       COUNT(f.claim_id) AS claims,\r\n",
+        "       ROUND(AVG(f.claim_amount), 2) AS avg_claim_amount,\r\n",
+        "       ROUND(AVG(f.approved_amount), 2) AS avg_approved,\r\n",
+        "       ROUND(AVG(f.out_of_pocket), 2) AS avg_patient_oop\r\n",
+        "FROM workspace.healthcare_lakehouse.gold_fact_claims f\r\n",
+        "JOIN workspace.healthcare_lakehouse.gold_dim_provider pr ON f.provider_npi = pr.npi\r\n",
+        "GROUP BY pr.network_status"
+      ]
+    },
+    {
+      "name": "9eba0b87",
+      "displayName": "diagnosis_breakdown",
+      "queryLines": [
+        "SELECT dx.icd_category, dx.diagnosis_description,\r\n",
+        "       COUNT(f.claim_id) AS claim_count,\r\n",
+        "       ROUND(SUM(f.claim_amount), 2) AS total_cost,\r\n",
+        "       ROUND(AVG(f.denial_flag) * 100, 1) AS denial_rate_pct\r\n",
+        "FROM workspace.healthcare_lakehouse.gold_fact_claims f\r\n",
+        "JOIN workspace.healthcare_lakehouse.gold_dim_diagnosis dx ON f.diagnosis_code = dx.diagnosis_code\r\n",
+        "GROUP BY dx.icd_category, dx.diagnosis_description\r\n",
+        "ORDER BY total_cost DESC"
+      ]
+    },
+    {
+      "name": "434c3076",
+      "displayName": "quarterly_trends",
+      "queryLines": [
+        "SELECT d.year, CONCAT('Q', d.quarter) AS quarter,\r\n",
+        "       COUNT(f.claim_id) AS total_claims,\r\n",
+        "       ROUND(SUM(f.claim_amount), 2) AS total_billed,\r\n",
+        "       SUM(f.denial_flag) AS total_denials,\r\n",
+        "       ROUND(SUM(f.denial_flag) / COUNT(f.claim_id) * 100, 1) AS denial_rate_pct\r\n",
+        "FROM workspace.healthcare_lakehouse.gold_fact_claims f\r\n",
+        "JOIN workspace.healthcare_lakehouse.gold_dim_date d ON f.service_date_key = d.date_key\r\n",
+        "GROUP BY d.year, d.quarter\r\n",
+        "ORDER BY d.year, d.quarter"
+      ],
+      "columns": [
+        {
+          "displayName": "Year-Quarter",
+          "description": "Combined year and quarter for time series display",
+          "expression": "CONCAT(CAST(`year` AS STRING), '-', `quarter`)"
+        }
+      ]
+    },
+    {
+      "name": "d50022e1",
+      "displayName": "provider_performance",
+      "queryLines": [
+        "SELECT pr.provider_name, pr.specialty, pr.network_status,\r\n",
+        "       COUNT(f.claim_id) AS total_claims,\r\n",
+        "       ROUND(SUM(f.claim_amount), 2) AS total_billed,\r\n",
+        "       SUM(f.denial_flag) AS denials,\r\n",
+        "       ROUND(AVG(f.processing_days), 1) AS avg_processing_days\r\n",
+        "FROM workspace.healthcare_lakehouse.gold_fact_claims f\r\n",
+        "JOIN workspace.healthcare_lakehouse.gold_dim_provider pr ON f.provider_npi = pr.npi\r\n",
+        "GROUP BY pr.provider_name, pr.specialty, pr.network_status\r\n",
+        "ORDER BY total_claims DESC\r\n",
+        "LIMIT 15"
+      ]
+    },
+    {
+      "name": "b9d72d0f",
+      "displayName": "payer_mix",
+      "queryLines": [
+        "SELECT p.payer_type,\r\n",
+        "       COUNT(f.claim_id) AS total_claims,\r\n",
+        "       ROUND(SUM(f.claim_amount), 2) AS total_billed\r\n",
+        "FROM workspace.healthcare_lakehouse.gold_fact_claims f\r\n",
+        "JOIN workspace.healthcare_lakehouse.gold_dim_payer p ON f.payer_id = p.payer_id\r\n",
+        "GROUP BY p.payer_type"
+      ]
+    },
+    {
+      "name": "872933c7",
+      "displayName": "risk_distribution",
+      "queryLines": [
+        "SELECT risk_tier,\r\n",
+        "       COUNT(*) AS patient_count,\r\n",
+        "       ROUND(AVG(total_claim_amount), 2) AS avg_billed\r\n",
+        "FROM workspace.healthcare_lakehouse.gold_dim_patient\r\n",
+        "GROUP BY risk_tier\r\n",
+        "ORDER BY patient_count DESC"
+      ]
+    },
+    {
+      "name": "b932cba3",
+      "displayName": "dq_scorecard",
+      "queryLines": [
+        "SELECT * FROM workspace.healthcare_lakehouse.data_quality_log\r\n",
+        "ORDER BY pass_rate ASC"
+      ]
+    },
+    {
+      "name": "e42e9c0a",
+      "displayName": "kpi_counters",
+      "queryLines": [
+        "SELECT COUNT(*) AS total_claims,\r\n",
+        "       ROUND(SUM(claim_amount), 2) AS total_billed,\r\n",
+        "       ROUND(SUM(approved_amount), 2) AS total_approved,\r\n",
+        "       SUM(denial_flag) AS total_denials,\r\n",
+        "       ROUND(SUM(denial_flag) / COUNT(*) * 100, 1) AS denial_rate_pct\r\n",
+        "FROM workspace.healthcare_lakehouse.gold_fact_claims"
+      ]
+    },
+    {
+      "name": "monthly_unpivoted",
+      "displayName": "monthly_metrics_unpivoted",
+      "queryLines": [
+        "SELECT\n",
+        "  d.year,\n",
+        "  d.month,\n",
+        "  CONCAT(d.year, '-', LPAD(d.month, 2, '0')) AS year_month,\n",
+        "  'Total Billed' AS metric_name,\n",
+        "  ROUND(SUM(f.claim_amount), 2) AS amount\n",
+        "FROM\n",
+        "  workspace.healthcare_lakehouse.gold_fact_claims f\n",
+        "    JOIN workspace.healthcare_lakehouse.gold_dim_date d\n",
+        "      ON f.service_date_key = d.date_key\n",
+        "GROUP BY\n",
+        "  d.year,\n",
+        "  d.month\n",
+        "UNION ALL\n",
+        "SELECT\n",
+        "  d.year,\n",
+        "  d.month,\n",
+        "  CONCAT(d.year, '-', LPAD(d.month, 2, '0')) AS year_month,\n",
+        "  'Total Approved' AS metric_name,\n",
+        "  ROUND(SUM(f.approved_amount), 2) AS amount\n",
+        "FROM\n",
+        "  workspace.healthcare_lakehouse.gold_fact_claims f\n",
+        "    JOIN workspace.healthcare_lakehouse.gold_dim_date d\n",
+        "      ON f.service_date_key = d.date_key\n",
+        "GROUP BY\n",
+        "  d.year,\n",
+        "  d.month\n",
+        "ORDER BY\n",
+        "  year,\n",
+        "  month,\n",
+        "  metric_name"
+      ]
+    },
+    {
+      "name": "network_unpivoted",
+      "displayName": "network_metrics_unpivoted",
+      "queryLines": [
+        "SELECT\n",
+        "  pr.network_status,\n",
+        "  'Avg Claim Amount' AS metric_name,\n",
+        "  ROUND(AVG(f.claim_amount), 2) AS amount\n",
+        "FROM\n",
+        "  workspace.healthcare_lakehouse.gold_fact_claims f\n",
+        "    JOIN workspace.healthcare_lakehouse.gold_dim_provider pr\n",
+        "      ON f.provider_npi = pr.npi\n",
+        "GROUP BY\n",
+        "  pr.network_status\n",
+        "UNION ALL\n",
+        "SELECT\n",
+        "  pr.network_status,\n",
+        "  'Avg Approved Amount' AS metric_name,\n",
+        "  ROUND(AVG(f.approved_amount), 2) AS amount\n",
+        "FROM\n",
+        "  workspace.healthcare_lakehouse.gold_fact_claims f\n",
+        "    JOIN workspace.healthcare_lakehouse.gold_dim_provider pr\n",
+        "      ON f.provider_npi = pr.npi\n",
+        "GROUP BY\n",
+        "  pr.network_status\n",
+        "UNION ALL\n",
+        "SELECT\n",
+        "  pr.network_status,\n",
+        "  'Avg Out of Pocket' AS metric_name,\n",
+        "  ROUND(AVG(f.out_of_pocket), 2) AS amount\n",
+        "FROM\n",
+        "  workspace.healthcare_lakehouse.gold_fact_claims f\n",
+        "    JOIN workspace.healthcare_lakehouse.gold_dim_provider pr\n",
+        "      ON f.provider_npi = pr.npi\n",
+        "GROUP BY\n",
+        "  pr.network_status\n",
+        "ORDER BY\n",
+        "  network_status,\n",
+        "  metric_name"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "81f46b13",
+      "displayName": "Healthcare Claims Analytics Dashboard",
+      "layout": [
+        {
+          "widget": {
+            "name": "1df4967a",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "monthly_unpivoted",
+                  "fields": [
+                    {
+                      "name": "metric_name",
+                      "expression": "`metric_name`"
+                    },
+                    {
+                      "name": "year_month",
+                      "expression": "`year_month`"
+                    },
+                    {
+                      "name": "amount",
+                      "expression": "`amount`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Monthly Billed vs Approved",
+                "showTitle": true
+              },
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "year_month",
+                  "displayName": "Month",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "amount",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    },
+                    "abbreviation": "compact"
+                  },
+                  "displayName": "Amount",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "metric_name",
+                  "legend": {
+                    "position": "bottom"
+                  },
+                  "displayName": "Metric",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 12,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "2dd1dc0b",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ba655e3e",
+                  "fields": [
+                    {
+                      "name": "payer_type",
+                      "expression": "`payer_type`"
+                    },
+                    {
+                      "name": "denial_rate_pct",
+                      "expression": "`denial_rate_pct`"
+                    },
+                    {
+                      "name": "payer_name",
+                      "expression": "`payer_name`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Denial Rate by Payer",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "denial_rate_pct",
+                  "displayName": "Denial Rate %",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "payer_name",
+                  "displayName": "Payer Name",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "color": {
+                  "fieldName": "payer_type",
+                  "legend": {
+                    "position": "bottom"
+                  },
+                  "displayName": "Payer Type",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "54c69edd",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "0f5d9d77",
+                  "fields": [
+                    {
+                      "name": "specialty",
+                      "expression": "`specialty`"
+                    },
+                    {
+                      "name": "total_billed",
+                      "expression": "`total_billed`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Total Claims by Specialty",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "specialty",
+                  "displayName": "Specialty",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "y-reversed"
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "total_billed",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    },
+                    "abbreviation": "compact"
+                  },
+                  "displayName": "Total Billed",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "specialty",
+                  "legend": {
+                    "position": "bottom"
+                  },
+                  "displayName": "Specialty",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 15,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "d8a35100",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "9f67cab3",
+                  "fields": [
+                    {
+                      "name": "patient_id",
+                      "expression": "`patient_id`"
+                    },
+                    {
+                      "name": "risk_tier",
+                      "expression": "`risk_tier`"
+                    },
+                    {
+                      "name": "total_claims",
+                      "expression": "`total_claims`"
+                    },
+                    {
+                      "name": "distinct_diagnoses",
+                      "expression": "`distinct_diagnoses`"
+                    },
+                    {
+                      "name": "total_billed",
+                      "expression": "`total_billed`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "High-Risk Patients",
+                "showTitle": true
+              },
+              "rowsPerPage": 25,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "patient_id",
+                    "displayName": "Patient ID"
+                  },
+                  {
+                    "fieldName": "risk_tier",
+                    "displayName": "Risk Tier"
+                  },
+                  {
+                    "fieldName": "total_claims",
+                    "displayName": "Total Claims"
+                  },
+                  {
+                    "fieldName": "distinct_diagnoses",
+                    "displayName": "Distinct Diagnoses"
+                  },
+                  {
+                    "fieldName": "total_billed",
+                    "displayName": "Total Claim Amount"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 15,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "4da28c3c",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "network_unpivoted",
+                  "fields": [
+                    {
+                      "name": "metric_name",
+                      "expression": "`metric_name`"
+                    },
+                    {
+                      "name": "network_status",
+                      "expression": "`network_status`"
+                    },
+                    {
+                      "name": "amount",
+                      "expression": "`amount`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Network Status Cost Comparison",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "network_status",
+                  "displayName": "Network Status",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "amount",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    },
+                    "abbreviation": "compact"
+                  },
+                  "displayName": "Average Amount",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "metric_name",
+                  "legend": {
+                    "position": "bottom"
+                  },
+                  "displayName": "Metric",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 21,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "8f80e389",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "9eba0b87",
+                  "fields": [
+                    {
+                      "name": "icd_category",
+                      "expression": "`icd_category`"
+                    },
+                    {
+                      "name": "diagnosis_description",
+                      "expression": "`diagnosis_description`"
+                    },
+                    {
+                      "name": "total_cost",
+                      "expression": "`total_cost`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Claims by Diagnosis",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "diagnosis_description",
+                  "displayName": "Diagnosis",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "y-reversed"
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "total_cost",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    },
+                    "abbreviation": "compact"
+                  },
+                  "displayName": "Total Cost",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "icd_category",
+                  "legend": {
+                    "position": "bottom"
+                  },
+                  "displayName": "ICD Category",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 21,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "67357881",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "434c3076",
+                  "fields": [
+                    {
+                      "name": "Year-Quarter",
+                      "expression": "`Year-Quarter`"
+                    },
+                    {
+                      "name": "total_billed",
+                      "expression": "`total_billed`"
+                    },
+                    {
+                      "name": "denial_rate_pct",
+                      "expression": "`denial_rate_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "frame": {
+                "title": "Quarterly Claim Trends",
+                "showTitle": true
+              },
+              "widgetType": "combo",
+              "encodings": {
+                "x": {
+                  "fieldName": "Year-Quarter",
+                  "displayName": "Quarter",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "primary": {
+                    "fields": [
+                      {
+                        "fieldName": "total_billed",
+                        "displayName": "Total Billed"
+                      }
+                    ],
+                    "scale": {
+                      "type": "quantitative"
+                    }
+                  },
+                  "secondary": {
+                    "fields": [
+                      {
+                        "fieldName": "denial_rate_pct",
+                        "displayName": "Denial Rate %"
+                      }
+                    ],
+                    "scale": {
+                      "type": "quantitative"
+                    }
+                  }
+                },
+                "color": {
+                  "legend": {
+                    "position": "bottom"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 27,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "65738bd4",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d50022e1",
+                  "fields": [
+                    {
+                      "name": "specialty",
+                      "expression": "`specialty`"
+                    },
+                    {
+                      "name": "denials",
+                      "expression": "`denials`"
+                    },
+                    {
+                      "name": "total_claims",
+                      "expression": "`total_claims`"
+                    },
+                    {
+                      "name": "total_billed",
+                      "expression": "`total_billed`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Provider Performance Analysis",
+                "showTitle": true
+              },
+              "widgetType": "scatter",
+              "encodings": {
+                "x": {
+                  "fieldName": "total_claims",
+                  "displayName": "Total Claims",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "total_billed",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    },
+                    "abbreviation": "compact"
+                  },
+                  "displayName": "Total Billed",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "specialty",
+                  "legend": {
+                    "position": "bottom"
+                  },
+                  "displayName": "Specialty",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "size": {
+                  "fieldName": "denials",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Denials"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 27,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "aebc4997",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "b9d72d0f",
+                  "fields": [
+                    {
+                      "name": "total_billed",
+                      "expression": "`total_billed`"
+                    },
+                    {
+                      "name": "payer_type",
+                      "expression": "`payer_type`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Claims by Payer Type",
+                "showTitle": true
+              },
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {
+                  "fieldName": "total_billed",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    },
+                    "abbreviation": "compact"
+                  },
+                  "displayName": "Total Billed"
+                },
+                "color": {
+                  "fieldName": "payer_type",
+                  "legend": {
+                    "position": "right"
+                  },
+                  "displayName": "Payer Type",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 33,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "1ff7ff52",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "872933c7",
+                  "fields": [
+                    {
+                      "name": "patient_count",
+                      "expression": "`patient_count`"
+                    },
+                    {
+                      "name": "risk_tier",
+                      "expression": "`risk_tier`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Patient Distribution by Risk Tier",
+                "showTitle": true
+              },
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {
+                  "fieldName": "patient_count",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    },
+                    "abbreviation": "compact"
+                  },
+                  "displayName": "Patient Count"
+                },
+                "color": {
+                  "fieldName": "risk_tier",
+                  "legend": {
+                    "position": "right"
+                  },
+                  "displayName": "Risk Tier",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "HIGH",
+                        "color": "#E74C3C"
+                      },
+                      {
+                        "value": "MEDIUM",
+                        "color": "#F39C12"
+                      },
+                      {
+                        "value": "LOW",
+                        "color": "#27AE60"
+                      }
+                    ]
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 33,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "9e6ef57b",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "b932cba3",
+                  "fields": [
+                    {
+                      "name": "table",
+                      "expression": "`table`"
+                    },
+                    {
+                      "name": "rule",
+                      "expression": "`rule`"
+                    },
+                    {
+                      "name": "action",
+                      "expression": "`action`"
+                    },
+                    {
+                      "name": "total_rows",
+                      "expression": "`total_rows`"
+                    },
+                    {
+                      "name": "violations",
+                      "expression": "`violations`"
+                    },
+                    {
+                      "name": "pass_rate",
+                      "expression": "`pass_rate`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "Data Quality Scorecard",
+                "showTitle": true
+              },
+              "rowsPerPage": 25,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "table",
+                    "displayName": "Table"
+                  },
+                  {
+                    "fieldName": "rule",
+                    "displayName": "Rule"
+                  },
+                  {
+                    "fieldName": "action",
+                    "displayName": "Action"
+                  },
+                  {
+                    "fieldName": "total_rows",
+                    "displayName": "Total Rows"
+                  },
+                  {
+                    "fieldName": "violations",
+                    "displayName": "Violations"
+                  },
+                  {
+                    "fieldName": "pass_rate",
+                    "displayName": "Pass Rate %",
+                    "style": {
+                      "type": "basic",
+                      "rules": [
+                        {
+                          "condition": {
+                            "operand": {
+                              "type": "data-value",
+                              "value": "80"
+                            },
+                            "operator": "<"
+                          },
+                          "backgroundColor": "#FFCCCC",
+                          "foregroundColor": "#CC0000"
+                        },
+                        {
+                          "condition": {
+                            "operand": {
+                              "type": "data-value",
+                              "value": "95"
+                            },
+                            "operator": ">"
+                          },
+                          "backgroundColor": "#CCFFCC",
+                          "foregroundColor": "#006600"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 43,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_total_claims",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "e42e9c0a",
+                  "fields": [
+                    {
+                      "name": "total_claims",
+                      "expression": "`total_claims`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "Total Claims",
+                "showTitle": true
+              },
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "total_claims",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    },
+                    "abbreviation": "compact"
+                  },
+                  "displayName": "Total Claims"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 39,
+            "width": 2,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_total_billed",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "e42e9c0a",
+                  "fields": [
+                    {
+                      "name": "total_billed",
+                      "expression": "`total_billed`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "Total Billed",
+                "showTitle": true
+              },
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "total_billed",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    },
+                    "abbreviation": "compact"
+                  },
+                  "displayName": "Total Billed"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 39,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_total_approved",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "e42e9c0a",
+                  "fields": [
+                    {
+                      "name": "total_approved",
+                      "expression": "`total_approved`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "Total Approved",
+                "showTitle": true
+              },
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "total_approved",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    },
+                    "abbreviation": "compact"
+                  },
+                  "displayName": "Total Approved"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 5,
+            "y": 39,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_total_denials",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "e42e9c0a",
+                  "fields": [
+                    {
+                      "name": "total_denials",
+                      "expression": "`total_denials`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "Total Denials",
+                "showTitle": true
+              },
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "total_denials",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    },
+                    "abbreviation": "compact"
+                  },
+                  "displayName": "Total Denials"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 39,
+            "width": 2,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_denial_rate",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "e42e9c0a",
+                  "fields": [
+                    {
+                      "name": "denial_rate_pct",
+                      "expression": "`denial_rate_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "title": "Denial Rate",
+                "showTitle": true
+              },
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "denial_rate_pct",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 1
+                    },
+                    "abbreviation": "none"
+                  },
+                  "displayName": "Denial Rate %"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 10,
+            "y": 39,
+            "width": 2,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "6daa7580",
+            "multilineTextboxSpec": {
+              "lines": [
+                "<span style=\"text-align:center;display:block;\"><span style=\"font-size:24px\">**Multi-Source Healthcare Claims Analysis - Cost, Denials and Provider Performance**</span></span>"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 1
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    },
+    "applyModeEnabled": false
+  }
+}
